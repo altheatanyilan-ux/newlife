@@ -615,6 +615,8 @@ function navigateNow(){
   let vt;
   try { vt = document.startViewTransition(run); } catch(e){ run(); return; }
   activeVT = vt;
+  /* a skipped transition rejects all three of its promises; only `finished` was being caught */
+  vt.ready?.catch(() => {}); vt.updateCallbackDone?.catch(() => {});
   vt.finished?.catch(() => {}).finally?.(() => { if(activeVT === vt) activeVT = null; });
   setTimeout(() => { if(!ran){ _vtOff = true; try { vt.skipTransition(); } catch(e){} if(!ran) run(); } }, 260);
 }
