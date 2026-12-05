@@ -90,14 +90,6 @@ const yes = (n,c,g='') => c ? ok(n) : no(n,g);
   await p2.waitForTimeout(1600);
   is('at half past one it is still yesterday', await p2.evaluate(() => today()), '2026-09-12');
   is('  and the clock knows it is the thirteenth', await p2.evaluate(() => clockDay()), '2026-09-13');
-  yes('the date carries a late-night mark', !!(await p2.$('.late-night')));
-  yes('  which names the day it is holding', /still/.test(
-    (await p2.evaluate(() => document.querySelector('.late-night')?.textContent)) || ''));
-  yes('a wind-down card comes forward', !!(await p2.$('.wind-down')));
-  yes('  offering to log a bedtime', !!(await p2.$('#wdBed')));
-  yes('  and to start a new day by hand', !!(await p2.$('#wdNewDay')));
-  yes('  saying which day the bedtime lands on', await p2.evaluate(() =>
-    /still your/.test(document.querySelector('.wind-down').textContent)));
   yes('the morning check-in folds itself away rather than asking to start a morning',
       await p2.evaluate(() => !document.querySelector('#t-checkin')?.open));
   /* a habit ticked at half past one counts for the day you have been living */
@@ -109,12 +101,6 @@ const yes = (n,c,g='') => c ? ok(n) : no(n,g);
     is('  and not for the calendar day',
        await p2.evaluate(i => !!S.habitLog['2026-09-13']?.[i], hid), false);
   }
-  await p2.click('#wdNewDay'); await p2.waitForTimeout(1400);
-  is('starting a new day crosses the line', await p2.evaluate(() => isLateNight()), false);
-  is('  and today is the calendar day', await p2.evaluate(() => today()), '2026-09-13');
-  yes('  the wind-down is gone with it', !(await p2.$('.wind-down')));
-  yes('  and the bedtime was recorded against the day that ended', await p2.evaluate(() =>
-    !!rhythmDay('2026-09-12').sleepTime));
   if(errs2.length){ bad += errs2.length; console.log('  page errors:', errs2.slice(0,3)); }
   await p2.close();
   await p.evaluate(() => { S.settings.dayBoundaryHour = 4; delete S.settings.dayStartedEarly; saveNow(); });

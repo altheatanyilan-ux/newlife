@@ -51,11 +51,6 @@ const yes = (n, c, g='') => { if(c) console.log('  ok   ' + n); else { bad++; co
   const md2 = await q(() => { const T = today(); return axMarkdown(axBuild(addDays(T, -2), T, {text: false}), {brief: false}); });
   yes('text can be left out, and so can the brief', !/I drifted and scrolled/.test(md2) && !/what I'd like from you/.test(md2));
 
-  /* the night log joins */
-  await q(() => { const a = rkState(), y1 = addDays(today(), -1); a.nights[y1] = {first: '23:05', last: '00:40', asked: 3, need: [{at: '23:05', what: 'send the invoice', cost: 'paid late', mins: 20}], answers: [{at: '23:50', q: 'Why are you still on the laptop?', a: 'avoiding the report'}], relapses: [], sleeping: false, snooze: 0, debrief: {what: 'scrolling', need: 'no', fix: 'laptop shut at eleven'}}; });
-  const md3 = await q(() => { const T = today(); return axMarkdown(axBuild(addDays(T, -2), T, {}), {}); });
-  yes('the night watch’s questions and answers are in the file', /Why are you still on the laptop\?/.test(md3) && /avoiding the report/.test(md3) && /laptop shut at eleven/.test(md3));
-
   /* the dialog and the download */
   await q(() => { location.hash = '#/accountability'; }); await p.waitForTimeout(900); await clean();
   await q(() => document.querySelector('#rkAx').click()); await p.waitForTimeout(300);

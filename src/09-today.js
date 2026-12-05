@@ -543,8 +543,7 @@ routes.today = function(root, params = []){
     <header class="rv today-head">
       <div class="row between" style="align-items:flex-start;gap:12px">
         <div>
-          <div class="today-date">${fmtDate(T)}${isLateNight()
-            ? ` <span class="late-night" title="It is ${esc(clockDay())} by the clock. The day turns over at ${dayBoundaryHour()} AM.">🌙 still ${esc(fmtDate(T, 'short'))}</span>` : ''}</div>
+          <div class="today-date">${fmtDate(T)}</div>
           <!-- The spec cycles the date itself between a greeting, the moon
                and the season. The date is the one thing this page is for, so
                the line UNDER it does the cycling instead and the date stays
@@ -697,16 +696,6 @@ routes.today = function(root, params = []){
             <span class="wr-name">${esc(e.title || (e.body || '').trim().split('\n')[0].slice(0, 60) || typeName(e.type))}</span>
             <span class="mono wr-time">${esc(fmtWriting(n))}</span></button>`; }).join('')}</div>
       </div></section>`; })()}
-
-    ${isLateNight() ? `<section class="section rv wind-down"><div class="card">
-      <div class="row between" style="align-items:baseline">
-        <span class="sc" style="margin:0">🌙 Ready to close the day?</span>
-        <span class="mono faint">${esc(nowHM())} · still ${esc(fmtDate(T, 'short'))}</span></div>
-      <p class="muted" style="font-size:.85rem;margin:6px 0 10px">The clock says ${esc(fmtDate(clockDay(), 'short'))}, but this is still your ${esc(fmtDate(T, 'short'))} until you sleep. Logging a bedtime files it against the day you have been living.</p>
-      <div class="row" style="gap:8px;flex-wrap:wrap">
-        <button class="btn sm primary" id="wdBed">${c.sleepAt ? `bedtime ${esc(_ft(c.sleepAt))} — change it` : 'I am going to bed now'}</button>
-        <button class="btn sm ghost" id="wdNewDay">start a new day →</button>
-      </div></div></section>` : ''}
 
     <!-- before you sleep: the day after this one gets decided here -->
     <details class="section rv tomorrow-block t-sec ${evening ? 'is-evening' : ''}" id="t-tonight"${fold('t-tonight')}>
@@ -863,23 +852,6 @@ routes.today = function(root, params = []){
   }));
   $('#sleptAt') && ($('#sleptAt').onclick = () => { const r = rhythmDay(T);
     askClock('What time did you close the day?', r.sleepTime, v => { r.sleepTime = v; rhythmCompute(r); saveNow(); rerender(); }); });
-
-  /* the wind-down card, when it is past midnight and you are still up */
-  $('#wdBed') && ($('#wdBed').onclick = () => { const r = rhythmDay(T);
-    askClock('What time are you going to bed?', r.sleepTime || nowHM(), v => {
-      r.sleepTime = v; rhythmCompute(r); saveNow();
-      toast(`Filed against ${fmtDate(T, 'short')} — the day you have been living.`);
-      rerender(); }); });
-  /* An all-nighter, or a day closed early: whatever the boundary says, the
-     person is the authority on when their day ended. This moves them over the
-     line by hand, and it is remembered so the site does not argue. */
-  $('#wdNewDay') && ($('#wdNewDay').onclick = () => {
-    const r = rhythmDay(T);
-    if(!r.sleepTime){ r.sleepTime = nowHM(); rhythmCompute(r); }
-    S.settings.dayStartedEarly = clockDay();
-    saveNow(); sound('success');
-    toast(`${fmtDate(T, 'short')} is closed. This is ${fmtDate(clockDay(), 'short')} now.`);
-    rerender(); });
 
   /* habits */
   $('#tTime') && ($('#tTime').onclick = () => navigate('#/time'));

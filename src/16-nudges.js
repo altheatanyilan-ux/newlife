@@ -29,25 +29,6 @@ function nudgeQueue(T){
     return false;
   };
 
-  /* 4. close-day: after wind-down time, evening flow not done */
-  if(!suppressed('close-day')){
-    const sleepAt = sett.sleepPromptAt || '22:00';
-    if(sleepAt && nowStr >= sleepAt){
-      const c = typeof checkin === 'function' ? checkin(T) : null;
-      if(!(c && c.eveningFlowAt)){
-        const gaps = ['evening review'];
-        const tmRow = typeof dayPlan === 'function' ? dayPlan(addDays(T, 1)) : null;
-        if(tmRow && !tmRow.why && !tmRow.intentions?.some(Boolean)) gaps.push('tomorrow not planned');
-        out.push({id:'close-day',
-          msg: 'Time to wind down — ' + gaps.join(', ') + '.',
-          why: `It is past ${sleepAt}`,
-          action: () => { if(typeof flowEvening === 'function') flowEvening(); },
-          actionLabel: 'Start evening flow',
-          canSnoozePermanent: false});
-      }
-    }
-  }
-
   /* 1. clock-idle: timer not running during waking hours, last sitting > N mins ago */
   if(!suppressed('clock-idle')){
     const nudgeMins = sett.trackingNudgeMinutes != null ? +sett.trackingNudgeMinutes : 45;

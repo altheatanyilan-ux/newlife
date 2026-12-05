@@ -450,11 +450,6 @@ async function initInner(){
       toast('Welcome home. Every piece of text here is editable — click it. The placeholder life is yours to overwrite.', 7000); }
     try { maybeOfferHandoff(); } catch(e){ console.warn('handoff notice skipped', e); }
     try { if(typeof cloudBoot === 'function') cloudBoot(); } catch(e){ console.warn('cloud copy skipped', e); }
-    /* A bedtime is the one thing here that cannot be logged when it happens,
-       so on a morning the house asks for last night's — once, and only from
-       the second day on. See the note above bedtimeAskDue for everything that
-       stops it being a nag. */
-    try { maybeAskBedtime(); } catch(e){ console.warn('bedtime question skipped', e); }
     try { maybeOfferStarter(); } catch(e){ console.warn('starter set skipped', e); }
     try { if(typeof maybeOfferTutorial === 'function') setTimeout(maybeOfferTutorial, 4000); } catch(e){ console.warn('examples offer skipped', e); }
     try { migratePlanning(); planSeedIfEmpty(); } catch(e){ console.warn('planning seed skipped', e); }

@@ -74,8 +74,7 @@ routes.settings = function(root){
     </div>
     <div class="card rv"><h3>Today nudges</h3>
       <p class="muted" style="font-size:.85rem">Gentle prompts that appear at the top of Today's execution view. Each can be snoozed, hidden for the day, or turned off here.</p>
-      ${[['close-day','Wind-down reminder','After the wind-down time, a nudge to do the evening flow if it is not done yet.'],
-         ['clock-idle','Tracking idle','When nothing has been tracked for the configured number of minutes.'],
+      ${[['clock-idle','Tracking idle','When nothing has been tracked for the configured number of minutes.'],
          ['wake-unlogged','Wake time unrecorded','An hour after your wake time, if no wake entry has been logged.']]
         .map(([id, label, desc]) => {
           const off = !!((S.settings.nudgeDisabled||{})[id]);
@@ -87,7 +86,7 @@ routes.settings = function(root){
         <div class="d">A day ends when you go to sleep, not at midnight. Before this hour the site is still on yesterday — so a bedtime logged at half past one belongs to the day you have been living, and the sleep chart draws it at the end of that day rather than the start of the next.</div></div>
         <select class="sel" style="width:auto" id="sBoundary">${[0,1,2,3,4,5,6].map(h =>
           `<option value="${h}" ${dayBoundaryHour() === h ? 'selected' : ''}>${h === 0 ? 'midnight — no delay' : `${h} AM`}${h === 4 ? ' (recommended)' : ''}</option>`).join('')}</select></div>
-      <div class="opt"><div><b>Wind-down time</b><div class="d">After this time, Today shows a gentle reminder to begin the evening routine. Leave blank to disable.</div></div><input class="inp" type="time" id="sSleepAt" value="${esc(S.settings.sleepPromptAt||'22:00')}" style="width:110px"></div>
+      <div class="opt"><div><b>Waking hours end at</b><div class="d">Where the tracking nudge stops and the daily duties’ windows end. Leave blank for 22:00.</div></div><input class="inp" type="time" id="sSleepAt" value="${esc(S.settings.sleepPromptAt||'22:00')}" style="width:110px"></div>
       <div class="opt"><div><b>Right now</b><div class="d">${
         isLateNight() ? `It is ${esc(clockDay())} by the clock, and the site is treating it as ${esc(today())} — you are up late.`
                       : `The clock and the day agree: ${esc(today())}.`}</div></div></div>

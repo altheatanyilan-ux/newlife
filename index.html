@@ -13835,9 +13835,6 @@ html[data-theme="dark"]{--studio-ramp-fill:#d9bc84}
 .rk-q{margin:10px 0}.rk-borrow{margin-top:16px;padding:10px 12px;border:1px dashed var(--line);border-radius:12px}.rk-borrow summary{cursor:pointer;color:var(--muted)}
 .rk-radio{display:flex;gap:14px;flex-wrap:wrap;align-items:center}.rk-radio label{display:flex;gap:5px;align-items:center;cursor:pointer}
 .rk-opts{display:flex;flex-direction:column;gap:8px}.rk-opts .btn{justify-content:center}
-.rk-q-h{font-size:1.5rem;line-height:1.25}
-#rkSleep{position:fixed;inset:0;z-index:9000;background:#05060a;color:#d8d3c8;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px}
-#rkSleep h1{font-size:2.4rem;margin:8px 0}.rk-sleep-in{max-width:34rem}
 .rk-row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)}.rk-row.owed span:last-child{color:var(--danger,#a8523f);font-weight:600}.rk-row.done span:last-child{color:var(--sage,#7f916a)}.rk-row.notdue{opacity:.6}
 .rk-grid{display:flex;gap:4px;flex-wrap:wrap}.rk-day{display:flex;flex-direction:column;gap:2px;align-items:center;padding:4px 5px;border-radius:8px;border:1px solid transparent}.rk-day.now{border-color:var(--line)}
 .rk-day i{width:12px;height:6px;border-radius:2px;background:var(--line);display:block}.rk-day i.on{background:var(--sage,#7f916a)}
@@ -22802,104 +22799,6 @@ function openDayEdgesEditor(d, after){
   m.querySelector('#deOk').onclick = () => write(m.querySelector('#deWake').value || '', m.querySelector('#deSleep').value || '');
   m.querySelector('#deClear').onclick = () => write('', '');
 }
-/* ---------- last night, asked for in the morning ----------
-
-   The two ends of a day are set on the Today page, and the Today page only
-   ever asks about today — so a bedtime is the one thing in this house you
-   cannot log at the time it happens, because at the time it happens you are
-   asleep. By the morning the question has moved onto yesterday's page, and
-   yesterday's page is not where anybody is standing. The gap was quiet: the
-   chart just said "no sleeping time" for that night, for ever.
-
-   So on a morning, once, the house asks.
-
-   Four things keep that from being a nag, and every one of them matters more
-   than the asking does.
-
-   It waits for a second day. On the first morning there is no yesterday to
-   have slept through, and a house that greets somebody with a form on the day
-   they move in is not a house.
-
-   It asks only when the answer is actually missing, and only if you were here
-   yesterday — a night the house never saw is not a night it gets to question
-   you about.
-
-   It asks once in a morning and then stops, whatever you answer, including
-   nothing. Closing it is an answer. The mark goes down before the question is
-   put, so a dismissal cannot fail to count.
-
-   And it can be turned off for good from inside itself, which is the only
-   honest thing to put on a window that opens by itself.
-
-   The boundary hour is why this is not simply "is it before noon". A day here
-   ends when you go to sleep, so at two in the morning today() is still
-   yesterday, nothing has ended, and there is no new night to ask about. */
-function bedtimeAskDue(at = new Date()){
-  if(typeof S === 'undefined' || !S || !S.settings) return null;
-  if(S.settings.askBedtime === false) return null;
-  const e = effectiveDate(at);
-  /* before the boundary the house is still living last night */
-  if(e.isLateNight) return null;
-  const h = at.getHours();
-  if(h < e.boundaryHour || h >= 12) return null;
-  const d = e.date, y = addDays(d, -1);
-  /* the first morning has no yesterday to ask about */
-  if(S.settings.firstOpen === d) return null;
-  if((S.dailyRhythm || {})[d]?.askedBedtime) return null;
-  /* you have to have been here, or there was no night for the house to watch */
-  const yr = (S.dailyRhythm || {})[y];
-  const here = !!(yr && (yr.lastSeenAt || yr.wakeTime || yr.sleepTime || (yr.blocks || []).length))
-    || !!(S.checkins || {})[y];
-  if(!here) return null;
-  /* rhythmDay rather than the raw record: a bedtime logged before this page
-     existed lives on the old check-in, and reading it through here migrates it */
-  if(rhythmDay(y).sleepTime) return null;
-  return y;
-}
-function maybeAskBedtime(){
-  const y = bedtimeAskDue(); if(!y) return;
-  /* never on top of something already speaking */
-  if(document.querySelector('#modals .overlay')) return;
-  const r = rhythmDay(today());
-  r.askedBedtime = true; save();
-  openBedtimeAsk(y);
-}
-function openBedtimeAsk(d){
-  const r = rhythmDay(d);
-  /* The house knows the last minute you were in it that night. Offering that
-     is not the same as recording it: it goes in the box as something to
-     correct or accept, and it is named as a guess. */
-  const guess = r.lastSeenAt || '';
-  const m = openModal(`<h2 class="serif">Last night</h2>
-    <p class="muted" style="font-size:.88rem;margin:0 0 16px">You did not close
-      ${esc(fmtDate(d, 'med'))}, so the night has no end on it. What time did
-      you go to sleep?</p>
-    <div class="field"><label>I went to sleep at</label>
-      <input type="time" class="inp mono serif-lg" id="bnTime" value="${esc(guess)}">
-      ${guess ? `<div class="mono faint" style="margin-top:5px;font-size:.7rem">
-        the last time you were here was ${esc(guess)} — change it if that was not when you turned in</div>` : ''}</div>
-    <div class="row" style="justify-content:space-between;margin-top:18px;gap:8px">
-      <button class="btn sm ghost" id="bnSkip">I don't remember</button>
-      <button class="btn primary" id="bnOk">Save</button></div>
-    <div style="margin-top:14px;text-align:center">
-      <button class="btn sm ghost" id="bnNever"
-        style="font-size:.72rem;opacity:.7">don't ask me in the mornings</button></div>`, 'narrow');
-  const done = () => { saveNow(); m.remove(); if(typeof rerender === 'function') rerender(); };
-  m.querySelector('#bnOk').onclick = () => {
-    const v = m.querySelector('#bnTime').value || '';
-    if(v){ r.sleepTime = v; rhythmCompute(r); sound('click'); }
-    done();
-  };
-  /* not knowing is a real answer, and it must not leave a guess behind
-     dressed up as something you said */
-  m.querySelector('#bnSkip').onclick = () => { sound('click'); done(); };
-  m.querySelector('#bnNever').onclick = () => {
-    S.settings.askBedtime = false; sound('click'); done();
-    if(typeof toast === 'function') toast('The house will stop asking. Settings can turn it back on, and the two ends of any day are always editable from the sleep chart.', 8000);
-  };
-  return m;
-}
-
 function weekShapeHTML(anchor = today()){ return sleepWakeHTML(anchor) + timePieHTML(); }
 function bindWeekShape(root, redraw){
   /* A row is a button: pressing it opens that day's two ends. It was a column
@@ -24045,8 +23944,7 @@ routes.today = function(root, params = []){
     <header class="rv today-head">
       <div class="row between" style="align-items:flex-start;gap:12px">
         <div>
-          <div class="today-date">${fmtDate(T)}${isLateNight()
-            ? ` <span class="late-night" title="It is ${esc(clockDay())} by the clock. The day turns over at ${dayBoundaryHour()} AM.">🌙 still ${esc(fmtDate(T, 'short'))}</span>` : ''}</div>
+          <div class="today-date">${fmtDate(T)}</div>
           <!-- The spec cycles the date itself between a greeting, the moon
                and the season. The date is the one thing this page is for, so
                the line UNDER it does the cycling instead and the date stays
@@ -24199,16 +24097,6 @@ routes.today = function(root, params = []){
             <span class="wr-name">${esc(e.title || (e.body || '').trim().split('\n')[0].slice(0, 60) || typeName(e.type))}</span>
             <span class="mono wr-time">${esc(fmtWriting(n))}</span></button>`; }).join('')}</div>
       </div></section>`; })()}
-
-    ${isLateNight() ? `<section class="section rv wind-down"><div class="card">
-      <div class="row between" style="align-items:baseline">
-        <span class="sc" style="margin:0">🌙 Ready to close the day?</span>
-        <span class="mono faint">${esc(nowHM())} · still ${esc(fmtDate(T, 'short'))}</span></div>
-      <p class="muted" style="font-size:.85rem;margin:6px 0 10px">The clock says ${esc(fmtDate(clockDay(), 'short'))}, but this is still your ${esc(fmtDate(T, 'short'))} until you sleep. Logging a bedtime files it against the day you have been living.</p>
-      <div class="row" style="gap:8px;flex-wrap:wrap">
-        <button class="btn sm primary" id="wdBed">${c.sleepAt ? `bedtime ${esc(_ft(c.sleepAt))} — change it` : 'I am going to bed now'}</button>
-        <button class="btn sm ghost" id="wdNewDay">start a new day →</button>
-      </div></div></section>` : ''}
 
     <!-- before you sleep: the day after this one gets decided here -->
     <details class="section rv tomorrow-block t-sec ${evening ? 'is-evening' : ''}" id="t-tonight"${fold('t-tonight')}>
@@ -24365,23 +24253,6 @@ routes.today = function(root, params = []){
   }));
   $('#sleptAt') && ($('#sleptAt').onclick = () => { const r = rhythmDay(T);
     askClock('What time did you close the day?', r.sleepTime, v => { r.sleepTime = v; rhythmCompute(r); saveNow(); rerender(); }); });
-
-  /* the wind-down card, when it is past midnight and you are still up */
-  $('#wdBed') && ($('#wdBed').onclick = () => { const r = rhythmDay(T);
-    askClock('What time are you going to bed?', r.sleepTime || nowHM(), v => {
-      r.sleepTime = v; rhythmCompute(r); saveNow();
-      toast(`Filed against ${fmtDate(T, 'short')} — the day you have been living.`);
-      rerender(); }); });
-  /* An all-nighter, or a day closed early: whatever the boundary says, the
-     person is the authority on when their day ended. This moves them over the
-     line by hand, and it is remembered so the site does not argue. */
-  $('#wdNewDay') && ($('#wdNewDay').onclick = () => {
-    const r = rhythmDay(T);
-    if(!r.sleepTime){ r.sleepTime = nowHM(); rhythmCompute(r); }
-    S.settings.dayStartedEarly = clockDay();
-    saveNow(); sound('success');
-    toast(`${fmtDate(T, 'short')} is closed. This is ${fmtDate(clockDay(), 'short')} now.`);
-    rerender(); });
 
   /* habits */
   $('#tTime') && ($('#tTime').onclick = () => navigate('#/time'));
@@ -30175,7 +30046,7 @@ function axBuild(from, to, opt = {}){
   const a = rkState(), T = today(), days = [];
   for(let d = from, i = 0; d <= to && i < 800; d = addDays(d, 1), i++) days.push(d);
   const inR = d => d && d >= from && d <= to;
-  const scan = axScan(), cutoff = rkCutoffHM(), tracked = a.presenceSince || '';
+  const scan = axScan(), tracked = a.presenceSince || '';
   const safe = (fn, dflt) => { try { return fn(); } catch(e){ return dflt; } };
 
   const allRefs = safe(() => allTaskRefs().filter(x => !taskIsAside(x.task)), []);
@@ -30210,7 +30081,6 @@ function axBuild(from, to, opt = {}){
   const have = k => rows.map(r => r[k]).filter(v => v != null && v !== '');
   const wakeLine = have('woke').map(axClockLine), bedLine = have('bedtime_that_night').map(axClockLine);
   const lateDays = rows.filter(r => (r.minutes_past_cutoff_or_before_6am || 0) >= 30);
-  const nightsRec = Object.keys(a.nights).filter(inR).sort().map(d => Object.assign({date: d}, a.nights[d]));
   const hrs = have('hours_slept_that_night');
   const summary = {
     from, to, days: days.length, generated_at: new Date().toISOString(), presence_tracked_since: tracked || null,
@@ -30270,8 +30140,7 @@ function axBuild(from, to, opt = {}){
   const rooms = (typeof NAV_PAGES === 'object' ? Object.keys(NAV_PAGES) : []).length;
 
   /* ----- the record keeper ----- */
-  const keeper = {mode: a.mode, since: a.since || null, day_ends_at: cutoff, wake_due_by: a.wakeBy, plan_due_by: a.planBy, statement_due_by: a.traceBy,
-    nights: nightsRec.map(n => ({date: n.date, first_seen_after_cutoff: n.first, last_seen: n.last, times_asked: n.asked, said_it_had_to_be_done: n.need || [], answers_to_hard_questions: n.answers || [], came_back_after_goodnight: n.relapses || [], went_to_bed_via_prompt: !!n.sleeping, next_morning_account: n.debrief || null})),
+  const keeper = {mode: a.mode, since: a.since || null, wake_due_by: a.wakeBy, plan_due_by: a.planBy, statement_due_by: a.traceBy,
     borrows: a.borrowLog.filter(b => inR(axLocalDay(b.at))).map(b => ({at: b.at, minutes: b.mins, reason: b.reason, owed_at_the_time: b.owed || []})),
     owed_right_now: rkOn() ? rkOwed().map(r => r.label) : []};
   const settings = {sleep_goal: (S.settings || {}).sleepTime || null, wake_goal: (S.settings || {}).wakeTime || null, day_rolls_over_at_hour: dayBoundaryHour()};
@@ -30287,11 +30156,11 @@ This is a self-tracking export from a personal life-management app I use (a sing
 
 Please cover, citing dates:
 1. **Sleep and wake** — regularity, social jetlag between days, how late I go to bed against the goal, whether the pattern is healthy.
-2. **When I'm in the app** — first-open and last-seen times, late-night use (past my cutoff or before 6am), whether the hours I'm active line up with what I say I want.
+2. **When I'm in the app** — first-open and last-seen times, late-night use (past my sleep-time goal or before 6am), whether the hours I'm active line up with what I say I want.
 3. **Diligence** — what I planned vs what I did (plans, tasks, habits), my own 1–5 rating vs what the data shows.
 4. **Emotion and avoidance** — recurring moods, what I wrote about, what I say I avoided.
 5. **What I did not touch** — the parts of the app and my life with no activity (this matters as much as what I did) and what that suggests.
-6. **My relationship with accountability** — records I skipped, how I used borrows, what I said when asked at night.
+6. **My relationship with accountability** — records I skipped, how I used borrows and what reasons I gave.
 7. Three small, concrete experiments for the next two weeks, each with a way to tell whether it worked.
 
 Distinguish clearly between what I **typed** (self-reported), what the app **measured** (presence), and what is **missing**. Don't diagnose; flag anything that looks worth taking to a professional. Ask me questions if the data is ambiguous.
@@ -30299,7 +30168,7 @@ Distinguish clearly between what I **typed** (self-reported), what the app **mea
 ## Data notes
 - Times are local, 24-hour. A "bedtime" listed on a date is the night that begins that evening; "hours slept" is from that bedtime to the next recorded wake time.
 - **Presence** (first open, last seen, sittings, minutes open/active, late minutes) is measured automatically by the app once a minute while the page is visible. "Active" means a key, click or scroll in the previous 3 minutes. Presence tracking began on **{SINCE}**; earlier days show "—" (not tracked), which is *not* the same as zero.
-- "Late" means after **{CUTOFF}** (the hour I said my day ends) or before 06:00.
+- "Late" means after **{CUTOFF}** (my sleep-time goal) or before 06:00.
 - The day rolls over at {BOUNDARY}:00, so 01:30 still belongs to the previous "living day" in the app, but the dates here are calendar dates unless stated.
 - A blank means nothing was recorded, which is itself information.
 `;
@@ -30307,7 +30176,7 @@ function axMarkdown(D, opt = {}){
   const s = D.summary, L = [];
   const range = s.from === s.to ? s.from : `${s.from} to ${s.to}`;
   L.push(`# Life-tracking export — ${range}\n`);
-  if(opt.brief !== false) L.push(AX_BRIEF.replace('{RANGE}', range).replace('{N}', s.days).replace('{SINCE}', s.presence_tracked_since || 'never (no presence data)').replace('{CUTOFF}', D.record_keeper.day_ends_at).replace('{BOUNDARY}', D.settings.day_rolls_over_at_hour));
+  if(opt.brief !== false) L.push(AX_BRIEF.replace('{RANGE}', range).replace('{N}', s.days).replace('{SINCE}', s.presence_tracked_since || 'never (no presence data)').replace('{CUTOFF}', D.settings.sleep_goal || '23:00').replace('{BOUNDARY}', D.settings.day_rolls_over_at_hour));
   L.push('\n---\n\n## 1. Summary (facts only)\n');
   const kv = [['Days covered', s.days], ['Days the house was opened (tracked days only)', `${s.days_house_opened} of ${s.days_presence_tracked} tracked`], ['Median first open of the day', s.median_first_open], ['Median minutes active per tracked day', s.median_minutes_active],
     ['Days with ≥30 min active past cutoff / before 6am', `${s.days_active_30m_past_cutoff_or_before_6am}`], ['Total minutes active-or-open past cutoff / before 6am', s.total_late_minutes],
@@ -30333,14 +30202,8 @@ function axMarkdown(D, opt = {}){
     if(r.presence_tracked && !r.sittings) bits.push('**House not opened at all.**');
     L.push(`### ${r.date} ${r.weekday}${r.living_day ? ' (today — partial)' : ''}\n${bits.length ? bits.map(b => '- ' + b).join('\n') : '- nothing written for this day'}\n`);
   });
-  L.push('\n## 4. Late nights and the night watch\n');
-  const nk = D.record_keeper; L.push(`Record keeper mode: **${nk.mode}**${nk.since ? ` (on since ${nk.since})` : ''}. Day ends at ${nk.day_ends_at}. Wake owed by ${nk.wake_due_by}, plan by ${nk.plan_due_by}, a daily statement by ${nk.statement_due_by}. Owed right now: ${nk.owed_right_now.length ? nk.owed_right_now.join('; ') : 'nothing'}.\n`);
-  if(nk.nights.length) nk.nights.forEach(n => { L.push(`### Night of ${n.date}\n- First seen after cutoff: ${n.first_seen_after_cutoff || '—'} · last seen: ${n.last_seen || '—'} · asked ${n.times_asked} time(s)${n.went_to_bed_via_prompt ? ' · chose to go to bed when asked' : ''}`);
-    (n.said_it_had_to_be_done || []).forEach(x => L.push(`- Said it had to be done tonight: "${x.what}" — if it waited: "${x.cost}" (${x.mins} min)`));
-    (n.answers_to_hard_questions || []).forEach(x => L.push(`- Asked "${x.q}" at ${x.at} — I answered: "${x.a}"`));
-    (n.came_back_after_goodnight || []).forEach(x => L.push(`- Came back after saying goodnight (${axHM(x.at)}): "${x.why}"`));
-    if(n.next_morning_account) L.push(`- Next morning: ${n.next_morning_account.what} · did it need doing that night? **${n.next_morning_account.need}** · what changes: ${n.next_morning_account.fix}`); L.push(''); });
-  else L.push('No night-watch records in this range.\n');
+  L.push('\n## 4. The record keeper\n');
+  const nk = D.record_keeper; L.push(`Record keeper mode: **${nk.mode}**${nk.since ? ` (on since ${nk.since})` : ''}. Wake owed by ${nk.wake_due_by}, plan by ${nk.plan_due_by}, a daily statement by ${nk.statement_due_by}. Owed right now: ${nk.owed_right_now.length ? nk.owed_right_now.join('; ') : 'nothing'}.\n`);
   L.push('\n### Borrowed time (opening a closed room by giving a reason)\n');
   L.push(nk.borrows.length ? nk.borrows.map(b => `- ${b.at.slice(0, 16).replace('T', ' ')} · ${b.minutes ? b.minutes + ' min' : 'eased the mode'} · "${b.reason}"${b.owed_at_the_time.length ? ` (owed: ${b.owed_at_the_time.join(', ')})` : ''}`).join('\n') + '\n' : 'None.\n');
   L.push('\n## 5. What I wrote\n');
@@ -42480,25 +42343,6 @@ function nudgeQueue(T){
     return false;
   };
 
-  /* 4. close-day: after wind-down time, evening flow not done */
-  if(!suppressed('close-day')){
-    const sleepAt = sett.sleepPromptAt || '22:00';
-    if(sleepAt && nowStr >= sleepAt){
-      const c = typeof checkin === 'function' ? checkin(T) : null;
-      if(!(c && c.eveningFlowAt)){
-        const gaps = ['evening review'];
-        const tmRow = typeof dayPlan === 'function' ? dayPlan(addDays(T, 1)) : null;
-        if(tmRow && !tmRow.why && !tmRow.intentions?.some(Boolean)) gaps.push('tomorrow not planned');
-        out.push({id:'close-day',
-          msg: 'Time to wind down — ' + gaps.join(', ') + '.',
-          why: `It is past ${sleepAt}`,
-          action: () => { if(typeof flowEvening === 'function') flowEvening(); },
-          actionLabel: 'Start evening flow',
-          canSnoozePermanent: false});
-      }
-    }
-  }
-
   /* 1. clock-idle: timer not running during waking hours, last sitting > N mins ago */
   if(!suppressed('clock-idle')){
     const nudgeMins = sett.trackingNudgeMinutes != null ? +sett.trackingNudgeMinutes : 45;
@@ -44084,10 +43928,8 @@ function bindProofBanner(root){ root.querySelectorAll('[data-proofread]').forEac
    and when they are not on the record the rooms that are for making things
    close until they are. Two ways of holding it:
 
-     gentle  a strip at the top of every page says what is owed, and the
-             night questions come; nothing is shut
-     strict  the rooms you chose close while anything is owed, and after
-             midnight they close whatever else is true
+     gentle  a strip at the top of every page says what is owed; nothing is shut
+     strict  the rooms you chose close while anything is owed
 
    Nothing here traps you. Today, the Lived Record, Settings, the export and
    the rescue stay open at all times, and a closed room can be borrowed for
@@ -44095,35 +43937,14 @@ function bindProofBanner(root){ root.querySelectorAll('[data-proofread]').forEac
    you cannot wait. You get a few borrows a week. The cost is meant to be the
    moment of having to say it.
 
-   The night watch is the other half. After the hour you said the day ends
-   (Settings → sleep time, 23:00 if never set) the house asks what you are
-   doing; whether it absolutely has to be done tonight, and what happens if it
-   waits; and then, each time you are still here, a harder question. In the
-   morning the night comes back as a record to write: what it was, whether it
-   needed doing, what would stop it happening again.
-
    Stored in S.accountability:
-     {mode, since, rooms[], cutoff, wakeBy, planBy, traceBy, borrows, questions,
-      nights{date → {first, last, asked, need[], answers[], sleeping, debrief}},
-      borrowLog[], pass, offered, traces{}}
+     {mode, since, rooms[], wakeBy, planBy, traceBy, borrows, borrowLog[], pass,
+      offered, traces{}, presence{}}
    ============================================================ */
 const RK_ROOMS = [['content', 'Content & Writing'], ['score', 'Score'], ['jazz', 'Jazz'], ['songwriting', 'Songwriting'],
   ['japanese', 'Japanese'], ['identityRoom', 'Identity — people, values, skills'], ['tree', 'Tree'], ['studio', 'Studio'], ['study', 'Study']];
 const RK_ROOM_OF = {people: 'identityRoom', values: 'identityRoom', value: 'identityRoom', skills: 'identityRoom', finance: 'identityRoom',
   identity: 'identityRoom', writing: 'content'};
-const RK_QUESTIONS = [
-  'Why are you still on the laptop?',
-  'What are you avoiding by staying up?',
-  'If a stranger watched you right now, what would they say you are doing with your life?',
-  'What would you tell a friend who was doing exactly this?',
-  'Is this the best use of the last hour of your day — or only the easiest?',
-  'Who do you become tomorrow if you stay up? And if you stop now?',
-  'What feeling are you putting off by staying here?',
-  'Whose approval, or which fear, is behind this hour?',
-  'If this were the last night you had this laptop, would this be how you spent it?',
-  'What will tomorrow-you wish tonight-you had done?',
-];
-const RK_SNOOZE = [0, 40, 30, 20, 15, 10];
 const rkHuman = () => !!window.__rkForce || !navigator.webdriver;
 
 function rkState(){
@@ -44132,13 +43953,10 @@ function rkState(){
   if(!['off', 'gentle', 'strict'].includes(a.mode)) a.mode = 'off';
   if(!a.since) a.since = '';
   if(!Array.isArray(a.rooms)) a.rooms = RK_ROOMS.map(r => r[0]);
-  if(typeof a.cutoff !== 'string') a.cutoff = '';
   if(!a.wakeBy) a.wakeBy = '10:00';
   if(!a.planBy) a.planBy = '12:00';
   if(!a.traceBy) a.traceBy = '20:00';
   if(a.borrows == null) a.borrows = 3;
-  if(a.questions == null) a.questions = true;
-  if(!a.nights || typeof a.nights !== 'object') a.nights = {};
   if(!Array.isArray(a.borrowLog)) a.borrowLog = [];
   if(!a.traces || typeof a.traces !== 'object') a.traces = {};
   if(!a.presence || typeof a.presence !== 'object') a.presence = {};
@@ -44151,28 +43969,12 @@ const rkStrict = () => rkState().mode === 'strict';
 
 /* ---------- the clock ---------- */
 const rkMin = (d = new Date()) => d.getHours() * 60 + d.getMinutes();
+/* where the day is said to end — the sleep time in Settings; the analysis export measures late use against it */
 function rkCutoff(){
-  const a = rkState(), m = hm2min(a.cutoff || (S.settings && S.settings.sleepTime) || '23:00');
+  const m = hm2min((S.settings && S.settings.sleepTime) || '23:00');
   return m == null || m < 1200 ? 1380 : m;
 }
 const rkCutoffHM = () => min2hm(rkCutoff());
-/* the date a night belongs to is the evening it began: 01:30 on the 15th is
-   still the night of the 14th. Null in the daytime. */
-function rkNightDay(at = new Date()){
-  if(at.getHours() < 6) return addDays(isoDay(at), -1);
-  return rkMin(at) >= rkCutoff() ? isoDay(at) : null;
-}
-/* minutes past the cutoff, counting through midnight */
-function rkOver(hm, cutoff = rkCutoff()){
-  let m = hm2min(hm); if(m == null) return 0;
-  if(m < 720) m += 1440;
-  return Math.max(0, m - cutoff);
-}
-function rkNight(d, make){
-  const a = rkState();
-  if(!a.nights[d]){ if(!make) return null; a.nights[d] = {first: '', last: '', asked: 0, need: [], answers: [], relapses: [], sleeping: false, snooze: 0, debrief: null}; }
-  return a.nights[d];
-}
 
 /* ---------- what is owed ---------- */
 function rkHere(d){   /* was the house used that day, i.e. was there a day to account for */
@@ -44184,15 +43986,9 @@ function rkPlanned(d){
   return !!(p && (p.planned || (p.intentions || []).some(x => String(x || '').trim())));
 }
 const rkTraced = d => !!((S.entries || []).some(e => e.occurredAt === d) || ((S.reviewLog || {})[d] || {}).note || (rkState().traces[d]));
-function rkLateDebts(){   /* nights, within the last two days, that ran well past the cutoff and were never accounted for */
-  const a = rkState(), c = rkCutoff(), now = new Date();
-  if(rkNightDay(now)) return [];
-  return Object.keys(a.nights).filter(d => { const n = a.nights[d];
-    return d >= addDays(isoDay(now), -2) && d < isoDay(now) && !n.debrief && n.last && (rkOver(n.last, c) >= 30 || (n.need || []).length); }).sort();
-}
 function rkRules(){
-  const a = rkState(), now = new Date(), T = today(), y = addDays(T, -1), m = rkMin(now), night = !!rkNightDay(now);
-  const since = a.since || '0000-00-00', afterMorning = now.getHours() >= 6 && !night;
+  const a = rkState(), now = new Date(), T = today(), y = addDays(T, -1), m = rkMin(now);
+  const since = a.since || '0000-00-00', afterMorning = now.getHours() >= 6;
   const out = [];
   out.push({id: 'wake', label: 'When you woke up', day: T, due: a.wakeBy, hint: 'Write the time you actually got up, not the time you meant to.',
     open: afterMorning && m >= hm2min(a.wakeBy) && !dayWakeHM(T)});
@@ -44203,9 +43999,7 @@ function rkRules(){
   out.push({id: 'close', label: 'How yesterday ended', day: y, due: a.planBy, hint: 'One honest line, so the day is closed rather than left open.',
     open: afterMorning && m >= hm2min(a.planBy) && y >= since && rkHere(y) && !((S.reviewLog || {})[y] || {}).closedAt});
   out.push({id: 'trace', label: 'One line about today', day: T, due: a.traceBy, hint: 'What have you done or noticed so far? Two lines is plenty.',
-    open: !night && m >= hm2min(a.traceBy) && now.getHours() >= 6 && !rkTraced(T)});
-  const late = rkLateDebts();
-  late.forEach(d => out.push({id: 'late', label: 'Last night', day: d, due: '06:00', hint: 'You were on past ' + rkCutoffHM() + '. Say what it was.', open: true}));
+    open: afterMorning && m >= hm2min(a.traceBy) && !rkTraced(T)});
   return out;
 }
 const rkOwed = () => rkOn() ? rkRules().filter(r => r.open) : [];
@@ -44228,10 +44022,9 @@ function rkLockReasons(name){
   if(!rkStrict() || rkPassActive()) return null;
   const key = rkRoomKey(name);
   if(!rkState().rooms.includes(key)) return null;
-  const owed = rkOwed(), nd = rkNightDay(), n = nd ? rkNight(nd) : null;
-  const night = !!(nd && (new Date().getHours() < 6 || (n && n.sleeping)));
-  if(!owed.length && !night) return null;
-  return {key, owed, night, nd};
+  const owed = rkOwed();
+  if(!owed.length) return null;
+  return {key, owed};
 }
 function rkGate(name){
   const g = rkLockReasons(name); if(!g) return null;
@@ -44241,20 +44034,18 @@ function rkGatePage(root, name, g){
   const room = (RK_ROOMS.find(r => r[0] === g.key) || [0, name])[1], left = rkBorrowsLeft();
   root.innerHTML = `<div class="rk-lock">
     <span class="mono faint">${esc(room)} · closed</span>
-    <h1 class="serif">${g.night && !g.owed.length ? 'It’s ' + nowHM() + '. This room is shut until morning.' : 'This room is closed until what you owe is on the record.'}</h1>
-    <p class="muted" style="max-width:60ch">You asked the house to hold you to this.${g.owed.length ? ` ${g.owed.length === 1 ? 'One thing is' : g.owed.length + ' things are'} not written down — write ${g.owed.length === 1 ? 'it' : 'them'} here and the room opens.` : ''}${g.night ? ' After midnight these rooms close whatever else is true — what you are doing at this hour is not a thing for a room built for making things.' : ''}</p>
-    ${g.night && !g.owed.length ? `<div class="row" style="gap:8px;margin:6px 0 14px"><button class="btn primary" id="rkToBed">Go to sleep — close the day</button><a class="btn ghost" href="#/today">Today</a></div>` : ''}
+    <h1 class="serif">This room is closed until what you owe is on the record.</h1>
+    <p class="muted" style="max-width:60ch">You asked the house to hold you to this.${` ${g.owed.length === 1 ? 'One thing is' : g.owed.length + ' things are'} not written down — write ${g.owed.length === 1 ? 'it' : 'them'} here and the room opens.`}</p>
     <div id="rkForms"></div>
     <details class="rk-borrow"><summary class="mono">I need in anyway · ${left} borrow${left === 1 ? '' : 's'} left this week</summary>
       ${left ? `<p class="muted" style="font-size:.86rem;margin:8px 0">Twenty minutes. It is written down, with what you say here, and it shows in the ledger and the weekly review. Say what cannot wait — in a sentence someone else would believe.</p>
         <textarea class="inp" id="rkWhy" rows="3" placeholder="Why this cannot wait twenty minutes — or until the record is written"></textarea>
         <div class="row" style="justify-content:space-between;margin-top:8px"><span class="mono faint" id="rkWhyN">0 / 20</span><button class="btn" id="rkLend" disabled>Borrow 20 minutes</button></div>`
-        : '<p class="muted" style="font-size:.86rem;margin:8px 0">No borrows left this week. Write the record — it takes a minute — or leave it for the morning.</p>'}
+        : '<p class="muted" style="font-size:.86rem;margin:8px 0">No borrows left this week. Write the record — it takes a minute — or come back later.</p>'}
     </details>
     <p class="faint" style="font-size:.8rem;margin-top:18px">Always open: <a href="#/today">Today</a> · <a href="#/journals">the Lived Record</a> · <a href="#/rescue">Overwhelm rescue</a> · <a href="#/settings">Settings</a> · <a href="#/accountability">the ledger</a></p></div>`;
   const forms = root.querySelector('#rkForms');
   g.owed.forEach(r => { const box = document.createElement('div'); box.className = 'card rk-q'; forms.appendChild(box); rkQuick(r, box, () => { sound('success'); rerender(); }); });
-  const bed = root.querySelector('#rkToBed'); if(bed) bed.onclick = () => rkSleepSequence(g.nd);
   const why = root.querySelector('#rkWhy'), lend = root.querySelector('#rkLend');
   if(why && lend){
     let wait = rkHuman() && !window.__rkNoWait ? 8 : 0; const sync = () => { if(!root.contains(why)) return; const n = why.value.trim().length;
@@ -44269,13 +44060,12 @@ function rkGatePage(root, name, g){
 /* ---------- writing the records ---------- */
 function rkQuick(r, box, after){
   const a = rkState(), T = today(), done = () => { saveNow(); after(); };
-  const head = `<div class="row between" style="align-items:baseline"><b>${esc(r.label)}</b><span class="mono faint">${r.id === 'late' ? esc(fmtDate(r.day, 'short')) : 'due ' + esc(r.due)}</span></div><p class="muted" style="font-size:.84rem;margin:2px 0 8px">${esc(r.hint)}</p>`;
+  const head = `<div class="row between" style="align-items:baseline"><b>${esc(r.label)}</b><span class="mono faint">due ${esc(r.due)}</span></div><p class="muted" style="font-size:.84rem;margin:2px 0 8px">${esc(r.hint)}</p>`;
   if(r.id === 'wake' || r.id === 'bed'){
     const rr = (S.dailyRhythm || {})[r.day] || {};
-    const seen = r.id === 'bed' ? (rr.lastSeenAt && rkOver(rr.lastSeenAt) >= 0 && hm2min(rr.lastSeenAt) >= 1200 ? rr.lastSeenAt : '') : '';
-    const lateN = r.id === 'bed' && a.nights[r.day] && a.nights[r.day].last ? a.nights[r.day].last : '';
-    const def = r.id === 'wake' ? ((S.settings || {}).wakeTime || '') : (lateN || seen || (S.settings || {}).sleepTime || '');
-    box.innerHTML = head + `<div class="row" style="gap:8px"><input class="inp mono" type="time" data-rk="t" value="${esc(def)}" style="width:8.5rem"><button class="btn primary" data-rk="ok">Write it</button></div>${lateN ? `<p class="faint" style="font-size:.78rem;margin:6px 0 0">The house last saw you at ${esc(lateN)}. Change it if that’s not when you slept.</p>` : ''}`;
+    const seen = r.id === 'bed' ? (rr.lastSeenAt && hm2min(rr.lastSeenAt) >= 1200 ? rr.lastSeenAt : '') : '';
+    const def = r.id === 'wake' ? ((S.settings || {}).wakeTime || '') : (seen || (S.settings || {}).sleepTime || '');
+    box.innerHTML = head + `<div class="row" style="gap:8px"><input class="inp mono" type="time" data-rk="t" value="${esc(def)}" style="width:8.5rem"><button class="btn primary" data-rk="ok">Write it</button></div>${seen ? `<p class="faint" style="font-size:.78rem;margin:6px 0 0">The house last saw you at ${esc(seen)}. Change it if that’s not when you slept.</p>` : ''}`;
     box.querySelector('[data-rk=ok]').onclick = () => { const v = box.querySelector('[data-rk=t]').value; if(!/^\d{2}:\d{2}$/.test(v)){ toast('Give it a time.'); return; }
       if(r.id === 'wake') daySetWake(r.day, v); else rhythmDay(r.day).sleepTime = v;
       rhythmCompute(rhythmDay(r.day)); done(); };
@@ -44305,18 +44095,6 @@ function rkQuick(r, box, after){
       const dil = +((box.querySelector('input[name=rkDil]:checked') || {}).value || 0), mood = box.querySelector('[data-rk=mood]').value, avoid = box.querySelector('[data-rk=avoid]').value.trim();
       S.entries.push({id: uid(), type: 'reflection', title: 'Day so far', body: v, occurredAt: r.day, createdAt: new Date().toISOString(), media: [], links: {stages: [], substages: [], threads: [], values: [], visions: [], skills: [], projects: [], people: []}, people: [], places: [], emotions: mood ? [mood] : [], tags: ['record-keeper', 'daily-statement'], confidence: '', extra: {diligence: dil || null, avoided: avoid, statement: true}});
       a.traces[r.day] = true; done(); };
-  } else if(r.id === 'late'){
-    const n = rkNight(r.day) || {}, over = rkOver(n.last || '', rkCutoff()), said = (n.need || []).map(x => x.what).join('; ');
-    box.innerHTML = head + `<p style="margin:0 0 8px">You were on until <b class="mono">${esc(n.last || '?')}</b> — ${over >= 60 ? Math.floor(over / 60) + 'h ' : ''}${over % 60}m past ${esc(rkCutoffHM())}${n.asked ? `, asked ${n.asked} time${n.asked === 1 ? '' : 's'}` : ''}.</p>
-      <textarea class="inp" rows="2" data-rk="what" placeholder="What were you actually doing?">${esc(said)}</textarea>
-      <div class="rk-radio" style="margin:8px 0"><span class="muted">Did it absolutely need to be done that night?</span>
-        ${[['yes', 'Yes'], ['part', 'Part of it'], ['no', 'No']].map(([v, t]) => `<label><input type="radio" name="rkNeed" value="${v}"> ${t}</label>`).join('')}</div>
-      <textarea class="inp" rows="2" data-rk="fix" placeholder="What will you do tonight so this doesn’t happen again?"></textarea>
-      <div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn primary" data-rk="ok">Write it</button></div>`;
-    box.querySelector('[data-rk=ok]').onclick = () => { const what = box.querySelector('[data-rk=what]').value.trim(), fix = box.querySelector('[data-rk=fix]').value.trim(),
-        need = (box.querySelector('input[name=rkNeed]:checked') || {}).value;
-      if(what.length < 5 || fix.length < 5 || !need){ toast('All three — what, whether it had to be, and what changes.'); return; }
-      const nn = rkNight(r.day, true); nn.debrief = {at: new Date().toISOString(), what, need, fix}; done(); };
   }
 }
 /* the day's line, any time — the same form the record asks for, without waiting to be owed */
@@ -44340,103 +44118,13 @@ function rkMount(main){
   if(!rkOn() || !main) return;
   if(rkStrict()) document.querySelectorAll('#sidebar a[data-page], #mobileNav a[data-page]').forEach(a => { if(rkLockReasons(a.dataset.page)) a.classList.add('rk-shut'); });
   if(main.querySelector('.rk-lock')) return;
-  const owed = rkOwed(), nd = rkNightDay(), pass = rkPassActive();
+  const owed = rkOwed(), pass = rkPassActive();
   if(!owed.length && !pass) return;
   const el = document.createElement('div'); el.className = 'rk-strip'; el.setAttribute('role', 'status');
   el.innerHTML = pass && !owed.length ? `<span class="mono">borrowed · ends ${esc(min2hm(rkMin(new Date(+rkState().pass))))}</span>`
     : `<button class="rk-strip-b" data-rk="open"><span class="mono rk-k">on the record</span><b>${owed.length} owed</b><span class="rk-n">${esc(owed.slice(0, 3).map(r => r.label.toLowerCase()).join(' · '))}${owed.length > 3 ? ' …' : ''}</span>${rkStrict() ? '<span class="mono rk-k">rooms closed</span>' : ''}</button>${pass ? `<span class="mono rk-k">borrowed till ${esc(min2hm(rkMin(new Date(+rkState().pass))))}</span>` : ''}`;
   main.prepend(el); el.onclick = ev => { if(ev.target.closest('[data-rk=open]')) rkOwedModal(); };
 }
-
-/* ---------- the night watch ---------- */
-function rkSleepSequence(nd){
-  nd = nd || rkNightDay() || today();
-  const n = rkNight(nd, true), T = addDays(nd, 1), m = openModal(`<h2>Good. Three things, then close the lid.</h2>
-    <p class="muted" style="margin:0 0 10px">Going to bed at <b class="mono">${esc(nowHM())}</b> — that goes on the record now.</p>
-    <label class="muted" style="font-size:.84rem">The very first move tomorrow, so you wake to something</label>
-    <input class="inp" id="rkFirst" placeholder="e.g. open the score and play the first four bars" value="${esc(((S.plans || {})[T] || {}).firstMove || '')}">
-    <label class="muted" style="font-size:.84rem;display:block;margin-top:10px">What is not getting done tonight, and is allowed not to?</label>
-    <input class="inp" id="rkLetGo" placeholder="One thing that can wait">
-    <div class="row" style="justify-content:space-between;margin-top:16px;gap:8px"><button class="btn ghost" id="rkClose">Close the day first</button><button class="btn primary" id="rkNight">Goodnight</button></div>`, 'narrow');
-  const bank = () => { const r = rhythmDay(nd); r.sleepTime = nowHM(); rhythmCompute(r);
-    const fm = m.querySelector('#rkFirst').value.trim(); if(fm) dayPlan(T).firstMove = fm;
-    const lg = m.querySelector('#rkLetGo').value.trim(); if(lg) n.letGo = lg; saveNow(); };
-  m.querySelector('#rkNight').onclick = () => { bank(); n.sleeping = true; saveNow(); m.remove(); rkSleepScreen(); };
-  m.querySelector('#rkClose').onclick = () => { bank(); m.remove(); if(typeof flowEvening === 'function') flowEvening({}); };
-}
-function rkSleepScreen(){
-  document.querySelectorAll('#rkSleep').forEach(n => n.remove());
-  const nd = rkNightDay(); const n = nd && rkNight(nd); if(!n || !n.sleeping) return;
-  const ov = document.createElement('div'); ov.id = 'rkSleep'; ov.setAttribute('data-nobubbles', '');
-  ov.innerHTML = `<div class="rk-sleep-in"><div class="mono faint">${esc(nowHM())}</div><h1 class="serif">You said goodnight.</h1>
-    <p class="muted">Whatever is open will be there at ${esc(dayWakeOrSetting(today()))}. Close the lid.</p>
-    <button class="btn ghost sm" id="rkBack">I have to get back in</button></div>`;
-  document.body.appendChild(ov);
-  ov.querySelector('#rkBack').onclick = () => {
-    const m = openModal(`<h2>Why now?</h2><p class="muted" style="margin:0 0 8px">You closed the day. Say what brings you back — it’s written down.</p>
-      <textarea class="inp" id="rkBW" rows="3" placeholder="What I need to do, and why it can’t wait till morning"></textarea>
-      <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" id="rkBO">Open it again</button></div>`, 'narrow');
-    m.querySelector('#rkBO').onclick = () => { const v = m.querySelector('#rkBW').value.trim(); if(v.length < 12){ toast('A real sentence.'); return; }
-      n.relapses.push({at: new Date().toISOString(), why: v}); n.sleeping = false; n.snooze = Date.now() + 20 * 60000; saveNow(); m.remove(); ov.remove(); };
-  };
-}
-function rkAsk(){
-  const nd = rkNightDay(); if(!nd) return;
-  const n = rkNight(nd, true), now = nowHM(), k = n.asked;
-  n.asked++; if(!n.first) n.first = now; n.last = now; saveNow();
-  const over = rkOver(now), overTxt = (over >= 60 ? Math.floor(over / 60) + 'h ' : '') + (over % 60) + 'm';
-  const snooze = mins => { n.snooze = Date.now() + mins * 60000; saveNow(); };
-  if(k === 0){
-    const m = openModal(`<div data-nobubbles></div><span class="mono faint">${esc(now)} · ${esc(overTxt)} past ${esc(rkCutoffHM())}</span>
-      <h2 class="serif" style="margin:4px 0 6px">What are you doing?</h2>
-      <p class="muted" style="margin:0 0 12px">You said the day ends at ${esc(rkCutoffHM())}. This is the part of it that you are choosing.</p>
-      <div class="rk-opts"><button class="btn primary" id="rkA">Closing up — going to bed</button>
-        <button class="btn" id="rkB">Something that has to be done tonight</button>
-        <button class="btn ghost" id="rkC">Nothing in particular</button></div><div id="rkMore"></div>`, 'narrow');
-    m.querySelector('#rkA').onclick = () => { m.remove(); rkSleepSequence(nd); };
-    m.querySelector('#rkC').onclick = () => { m.remove(); rkQuestion(nd, n, 1, now, overTxt); };
-    m.querySelector('#rkB').onclick = () => {
-      m.querySelector('.rk-opts').style.display = 'none';
-      m.querySelector('#rkMore').innerHTML = `<label class="muted" style="font-size:.84rem">What, exactly?</label><input class="inp" id="rkW">
-        <label class="muted" style="font-size:.84rem;display:block;margin-top:8px">What goes wrong if it waits until morning?</label><input class="inp" id="rkX" placeholder="a real consequence, not “I’d feel behind”">
-        <label class="muted" style="font-size:.84rem;display:block;margin-top:8px">How long, honestly?</label>
-        <select class="sel" id="rkL" style="width:auto">${[[20, '20 minutes'], [40, '40 minutes'], [60, 'an hour']].map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select>
-        <div class="row" style="justify-content:space-between;margin-top:14px"><button class="btn ghost" id="rkWait">…it can wait. Go to bed.</button><button class="btn primary" id="rkGo">Yes, it can’t. Time-boxed.</button></div>`;
-      m.querySelector('#rkWait').onclick = () => { m.remove(); rkSleepSequence(nd); };
-      m.querySelector('#rkGo').onclick = () => { const w = m.querySelector('#rkW').value.trim(), x = m.querySelector('#rkX').value.trim(), l = +m.querySelector('#rkL').value;
-        if(w.length < 4 || x.length < 6){ toast('Say what it is, and what goes wrong if it waits.'); return; }
-        n.need.push({at: now, what: w, cost: x, mins: l}); snooze(l + 5); m.remove();
-        toast(`${l} minutes. I’ll come back at ${min2hm(rkMin() + l + 5)}.`, 5000); }; };
-    return;
-  }
-  rkQuestion(nd, n, k, now, overTxt);
-}
-function rkQuestion(nd, n, k, now, overTxt){
-  const snooze = mins => { n.snooze = Date.now() + mins * 60000; saveNow(); };
-  const q = RK_QUESTIONS[(Math.floor(Date.now() / 86400000) * 3 + k * 7) % RK_QUESTIONS.length], wait = RK_SNOOZE[Math.min(k, RK_SNOOZE.length - 1)];
-  const m = openModal(`<div data-nobubbles></div><span class="mono faint">${esc(now)} · ${esc(overTxt)} past ${esc(rkCutoffHM())} · asked ${k + 1} times tonight</span>
-    <h2 class="serif rk-q-h" style="margin:6px 0 10px">${esc(q)}</h2>
-    ${n.need.length ? `<p class="muted" style="font-size:.86rem;margin:0 0 8px">You said it had to be done: <i>${esc(n.need[n.need.length - 1].what)}</i>. Is it?</p>` : ''}
-    <textarea class="inp" id="rkAns" rows="3" placeholder="Answer it. Not for me — for you."></textarea>
-    <div class="row" style="justify-content:space-between;margin-top:12px;gap:8px"><button class="btn primary" id="rkStop">Fine. I’ll stop.</button><button class="btn ghost" id="rkStay" disabled>Still here — ${wait} more minutes</button></div>`, 'narrow');
-  const ans = m.querySelector('#rkAns'), stay = m.querySelector('#rkStay');
-  ans.oninput = () => { stay.disabled = ans.value.trim().length < 8; };
-  m.querySelector('#rkStop').onclick = () => { const v = ans.value.trim(); if(v) n.answers.push({at: now, q, a: v}); m.remove(); rkSleepSequence(nd); };
-  stay.onclick = () => { n.answers.push({at: now, q, a: ans.value.trim()}); snooze(wait); m.remove(); toast(`Written down. Back at ${min2hm(rkMin() + wait)}.`, 4500); };
-}
-function rkTick(){
-  if(!rkOn() || !rkHuman()) return;
-  const nd = rkNightDay(); if(!nd) { document.querySelectorAll('#rkSleep').forEach(n => n.remove()); return; }
-  const n = rkNight(nd, true);
-  if(!document.hidden){ const hm = nowHM(); if(n.last !== hm){ n.first = n.first || hm; n.last = hm; save(); } }
-  if(document.hidden || !rkState().questions) return;
-  if(n.sleeping){ if(!document.getElementById('rkSleep')) rkSleepScreen(); return; }
-  if(Date.now() < (n.snooze || 0)) return;
-  if(document.querySelector('#modals .overlay')) return;
-  rkAsk();
-}
-setInterval(rkTick, 30000);
-document.addEventListener('visibilitychange', () => { if(!document.hidden) setTimeout(rkTick, 900); });
 
 /* ---------- first time ---------- */
 function rkOffer(){
@@ -44446,7 +44134,7 @@ function rkOffer(){
   if(document.querySelector('#modals .overlay')) return;
   a.offered = today(); saveNow();
   const m = openModal(`<span class="mono faint">the record keeper</span><h2 class="serif" style="margin:4px 0 6px">A house you don’t write in is a house you’re not using.</h2>
-    <p class="muted" style="margin:0 0 10px">It asks for a few things each day — when you woke, what today is for, when you slept, one line about it. If they’re missing it tells you; in strict mode the making-rooms stay shut until you write them. After ${esc(rkCutoffHM())} it asks what you’re doing, and whether it absolutely has to be done tonight.</p>
+    <p class="muted" style="margin:0 0 10px">It asks for a few things each day — when you woke, what today is for, when you slept, one line about it. If they’re missing it tells you; in strict mode the making-rooms stay shut until you write them.</p>
     <div class="rk-opts"><button class="btn primary" data-m="strict">Strict — close the rooms</button><button class="btn" data-m="gentle">Gentle — remind me</button><button class="btn ghost" data-m="">Not yet</button></div>`, 'narrow');
   m.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { const v = b.dataset.m; m.remove(); if(v){ a.mode = v; a.since = today(); saveNow(); toast(v === 'strict' ? 'Strict. Settings has the dials.' : 'Gentle. Settings has the dials.', 4500); rerender(); } });
 }
@@ -44457,24 +44145,18 @@ function rkDayClean(d){ return !!(dayWakeHM(d) && rkPlanned(d) && ((S.reviewLog 
 routes.accountability = function(root){
   const a = rkState(), T = today(), days = Array.from({length: 14}, (_, i) => addDays(T, -i)).reverse();
   let streak = 0; for(let i = 1; i < 60 && rkDayClean(addDays(T, -i)); i++) streak++;
-  const nights = Object.keys(a.nights).sort().reverse().slice(0, 14), wk = weekStart(T), used = a.borrowLog.filter(b => b.week === wk);
+  const wk = weekStart(T), used = a.borrowLog.filter(b => b.week === wk);
   const rules = rkRules();
   root.innerHTML = `<div class="page-head"><div><span class="mono faint">the record keeper</span><h1 class="serif">The ledger</h1>
-      <p class="muted" style="margin:0;max-width:62ch">Mode: <b>${esc(a.mode)}</b>${a.mode === 'off' ? '' : ` · the day ends at ${esc(rkCutoffHM())} · ${rkBorrowsLeft()} borrow${rkBorrowsLeft() === 1 ? '' : 's'} left this week`}. <a href="#/settings">Change it in Settings.</a></p></div></div>
+      <p class="muted" style="margin:0;max-width:62ch">Mode: <b>${esc(a.mode)}</b>${a.mode === 'off' ? '' : ` · ${rkBorrowsLeft()} borrow${rkBorrowsLeft() === 1 ? '' : 's'} left this week`}. <a href="#/settings">Change it in Settings.</a></p></div></div>
     <div class="row" style="gap:8px;margin:0 0 12px;flex-wrap:wrap"><button class="btn primary" id="rkSay">Say something about today</button><button class="btn" id="rkAx">Download my record for an AI…</button></div>
-    <div class="card rv"><h3>Today</h3>${rules.filter(r => r.id !== 'late').map(r => { const st = r.open ? 'owed' : (r.id === 'wake' ? dayWakeHM(r.day) : r.id === 'bed' ? dayBedHM(r.day) : r.id === 'plan' ? rkPlanned(r.day) : r.id === 'close' ? ((S.reviewLog || {})[r.day] || {}).closedAt : rkTraced(r.day)) ? 'done' : 'not due';
+    <div class="card rv"><h3>Today</h3>${rules.map(r => { const st = r.open ? 'owed' : (r.id === 'wake' ? dayWakeHM(r.day) : r.id === 'bed' ? dayBedHM(r.day) : r.id === 'plan' ? rkPlanned(r.day) : r.id === 'close' ? ((S.reviewLog || {})[r.day] || {}).closedAt : rkTraced(r.day)) ? 'done' : 'not due';
       return `<div class="rk-row ${st.replace(' ', '')}"><span>${esc(r.label)}</span><span class="mono">${st === 'done' ? '✓' : st === 'owed' ? 'owed' : 'by ' + esc(r.due)}</span></div>`; }).join('')}
       <div style="margin-top:10px"><button class="btn sm" id="rkWrite">${rkOwed().length ? 'Write what’s owed' : 'All on the record'}</button></div></div>
     <div class="card rv"><h3>Last 14 days <span class="mono faint" style="font-weight:400">· ${streak} clean day${streak === 1 ? '' : 's'} running</span></h3>
       <div class="rk-grid">${days.map(d => { const f = [['woke', dayWakeHM(d)], ['plan', rkPlanned(d)], ['closed', ((S.reviewLog || {})[d] || {}).closedAt], ['slept', dayBedHM(d)]];
         return `<div class="rk-day ${d === T ? 'now' : ''}" title="${esc(fmtDate(d, 'med'))}"><span class="mono faint">${esc(d.slice(8))}</span>${f.map(([k, v]) => `<i class="${v ? 'on' : ''}" title="${k}"></i>`).join('')}</div>`; }).join('')}</div>
       <p class="faint" style="font-size:.78rem;margin:8px 0 0">Four marks a day: woke · planned · closed · slept.</p></div>
-    <div class="card rv"><h3>Nights</h3>${nights.length ? nights.map(d => { const n = a.nights[d], over = n.last ? rkOver(n.last) : 0;
-      return `<div class="rk-night"><div class="row between"><b>${esc(fmtDate(d, 'short'))}</b><span class="mono ${over >= 30 ? 'rk-bad' : 'faint'}">${n.last ? 'on until ' + esc(n.last) + (over ? ' · ' + over + 'm over' : '') : '—'}${n.asked ? ' · asked ' + n.asked : ''}</span></div>
-        ${(n.need || []).map(x => `<div class="muted" style="font-size:.84rem">“had to”: ${esc(x.what)} <span class="faint">— if it waited: ${esc(x.cost)}</span></div>`).join('')}
-        ${(n.answers || []).slice(-2).map(x => `<div class="muted" style="font-size:.84rem"><i>${esc(x.q)}</i> — ${esc(x.a)}</div>`).join('')}
-        ${n.debrief ? `<div style="font-size:.86rem;margin-top:3px"><span class="mono faint">next morning</span> ${esc(n.debrief.what)} · needed it: <b>${esc(n.debrief.need)}</b> · next time: ${esc(n.debrief.fix)}</div>` : over >= 30 ? '<div class="rk-bad mono" style="font-size:.76rem">not yet accounted for</div>' : ''}</div>`; }).join('')
-      : '<p class="muted" style="margin:0">No nights on the record yet. The watch starts after ' + esc(rkCutoffHM()) + '.</p>'}</div>
     <div class="card rv"><h3>Borrowed time</h3>${a.borrowLog.length ? a.borrowLog.slice().reverse().slice(0, 12).map(b => `<div class="rk-night"><span class="mono faint">${esc(b.at.slice(0, 16).replace('T', ' '))} · ${b.mins}m</span><div style="font-size:.88rem">${esc(b.reason)}</div></div>`).join('') : '<p class="muted" style="margin:0">None. ' + (used.length ? '' : 'A clean ledger.') + '</p>'}</div>`;
   const w = root.querySelector('#rkWrite'); if(w) w.onclick = () => rkOwedModal();
   root.querySelector('#rkSay').onclick = () => rkSayToday(() => rerender());
@@ -44484,15 +44166,13 @@ routes.accountability = function(root){
 /* ---------- settings ---------- */
 const rkSettingsHTML = () => { const a = rkState();
   return `<div class="card rv" id="rkCard"><h3>The record keeper — holding myself to it</h3>
-    <p class="muted" style="font-size:.85rem;margin:0 0 6px">If the day’s few records aren’t written, the rooms for making things close (strict) or a strip says so (gentle). After the hour the day ends it asks what you’re doing, and whether it had to be done tonight. <a href="#/accountability">The ledger</a></p>
+    <p class="muted" style="font-size:.85rem;margin:0 0 6px">If the day’s few records aren’t written, the rooms for making things close (strict) or a strip says so (gentle). <a href="#/accountability">The ledger</a></p>
     <div class="opt"><div><b>Say something about today · download my record</b><div class="d">The day’s line (how diligent, what I felt, what I avoided), and one file — the days, sleep, when I was in the house, what I wrote, what I never touched — to give an AI.</div></div><span class="row" style="gap:6px"><button class="btn sm" id="sRkSay">Say it</button><button class="btn sm primary" id="sRkAx">Download…</button></span></div>
-    <div class="opt"><div><b>How hard it holds</b><div class="d">Off · gentle: reminders and the night questions · strict: the chosen rooms close while anything is owed, and after midnight.</div></div>
+    <div class="opt"><div><b>How hard it holds</b><div class="d">Off · gentle: a strip of what’s owed · strict: the chosen rooms close while anything is owed.</div></div>
       <select class="sel" style="width:auto" id="sRkMode">${[['off', 'off'], ['gentle', 'gentle'], ['strict', 'strict']].map(([v, t]) => `<option value="${v}" ${a.mode === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
-    <div class="opt"><div><b>The day ends at</b><div class="d">The night watch begins here. Empty uses your sleep time (${esc((S.settings || {}).sleepTime || '23:00')}).</div></div><input class="inp" type="time" id="sRkCut" value="${esc(a.cutoff)}" style="width:110px"></div>
     <div class="opt"><div><b>Wake time is owed by</b></div><input class="inp" type="time" id="sRkWake" value="${esc(a.wakeBy)}" style="width:110px"></div>
     <div class="opt"><div><b>Today’s plan, and yesterday’s close, owed by</b></div><input class="inp" type="time" id="sRkPlan" value="${esc(a.planBy)}" style="width:110px"></div>
     <div class="opt"><div><b>One line about today owed by</b></div><input class="inp" type="time" id="sRkTrace" value="${esc(a.traceBy)}" style="width:110px"></div>
-    <div class="opt"><div><b>Night questions</b><div class="d">What are you doing · does it absolutely have to be tonight · and then, each time you’re still here, a harder one.</div></div><label class="toggle ${a.questions ? 'on' : ''}" id="sRkQ"><span class="sw"></span></label></div>
     <div class="opt"><div><b>Borrows a week</b><div class="d">Twenty minutes into a closed room, by writing down why. Fewer is stricter.</div></div>
       <select class="sel" style="width:auto" id="sRkBor">${[0, 1, 2, 3, 5, 7].map(v => `<option value="${v}" ${+a.borrows === v ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
     <div class="opt" style="display:block"><div><b>Rooms that close (strict)</b><div class="d">Today, the Lived Record, Settings, the rescue and the export never close.</div></div>
@@ -44511,10 +44191,9 @@ function bindRkSettings(root){
     m.querySelector('#rkEY').onclick = () => { const v = m.querySelector('#rkEW').value.trim(); if(v.length < 15){ toast('A real reason — a sentence.'); return; }
       a.borrowLog.push({at: new Date().toISOString(), week: weekStart(today()), reason: `eased ${a.mode} → ${to}: ${v}`, mins: 0, owed: rkOwed().map(x => x.id)}); m.remove(); apply(); };
   };
-  [['#sRkCut', 'cutoff'], ['#sRkWake', 'wakeBy'], ['#sRkPlan', 'planBy'], ['#sRkTrace', 'traceBy']].forEach(([sel, k]) => { const i = r.querySelector(sel); if(i) i.onchange = () => { a[k] = i.value || (k === 'cutoff' ? '' : a[k]); saveNow(); }; });
+  [['#sRkWake', 'wakeBy'], ['#sRkPlan', 'planBy'], ['#sRkTrace', 'traceBy']].forEach(([sel, k]) => { const i = r.querySelector(sel); if(i) i.onchange = () => { a[k] = i.value || a[k]; saveNow(); }; });
   const sy = r.querySelector('#sRkSay'); if(sy) sy.onclick = () => rkSayToday();
   const ax = r.querySelector('#sRkAx'); if(ax) ax.onclick = () => analysisOpen();
-  const q = r.querySelector('#sRkQ'); if(q) q.onclick = () => { a.questions = !a.questions; q.classList.toggle('on', a.questions); saveNow(); };
   const b = r.querySelector('#sRkBor'); if(b) b.onchange = () => { a.borrows = +b.value; saveNow(); };
   r.querySelectorAll('[data-rkroom]').forEach(c => c.onchange = () => { const k = c.dataset.rkroom; a.rooms = a.rooms.filter(x => x !== k); if(c.checked) a.rooms.push(k); saveNow(); });
 }
@@ -52128,8 +51807,7 @@ routes.settings = function(root){
     </div>
     <div class="card rv"><h3>Today nudges</h3>
       <p class="muted" style="font-size:.85rem">Gentle prompts that appear at the top of Today's execution view. Each can be snoozed, hidden for the day, or turned off here.</p>
-      ${[['close-day','Wind-down reminder','After the wind-down time, a nudge to do the evening flow if it is not done yet.'],
-         ['clock-idle','Tracking idle','When nothing has been tracked for the configured number of minutes.'],
+      ${[['clock-idle','Tracking idle','When nothing has been tracked for the configured number of minutes.'],
          ['wake-unlogged','Wake time unrecorded','An hour after your wake time, if no wake entry has been logged.']]
         .map(([id, label, desc]) => {
           const off = !!((S.settings.nudgeDisabled||{})[id]);
@@ -52141,7 +51819,7 @@ routes.settings = function(root){
         <div class="d">A day ends when you go to sleep, not at midnight. Before this hour the site is still on yesterday — so a bedtime logged at half past one belongs to the day you have been living, and the sleep chart draws it at the end of that day rather than the start of the next.</div></div>
         <select class="sel" style="width:auto" id="sBoundary">${[0,1,2,3,4,5,6].map(h =>
           `<option value="${h}" ${dayBoundaryHour() === h ? 'selected' : ''}>${h === 0 ? 'midnight — no delay' : `${h} AM`}${h === 4 ? ' (recommended)' : ''}</option>`).join('')}</select></div>
-      <div class="opt"><div><b>Wind-down time</b><div class="d">After this time, Today shows a gentle reminder to begin the evening routine. Leave blank to disable.</div></div><input class="inp" type="time" id="sSleepAt" value="${esc(S.settings.sleepPromptAt||'22:00')}" style="width:110px"></div>
+      <div class="opt"><div><b>Waking hours end at</b><div class="d">Where the tracking nudge stops and the daily duties’ windows end. Leave blank for 22:00.</div></div><input class="inp" type="time" id="sSleepAt" value="${esc(S.settings.sleepPromptAt||'22:00')}" style="width:110px"></div>
       <div class="opt"><div><b>Right now</b><div class="d">${
         isLateNight() ? `It is ${esc(clockDay())} by the clock, and the site is treating it as ${esc(today())} — you are up late.`
                       : `The clock and the day agree: ${esc(today())}.`}</div></div></div>
@@ -141092,11 +140770,6 @@ async function initInner(){
       toast('Welcome home. Every piece of text here is editable — click it. The placeholder life is yours to overwrite.', 7000); }
     try { maybeOfferHandoff(); } catch(e){ console.warn('handoff notice skipped', e); }
     try { if(typeof cloudBoot === 'function') cloudBoot(); } catch(e){ console.warn('cloud copy skipped', e); }
-    /* A bedtime is the one thing here that cannot be logged when it happens,
-       so on a morning the house asks for last night's — once, and only from
-       the second day on. See the note above bedtimeAskDue for everything that
-       stops it being a nag. */
-    try { maybeAskBedtime(); } catch(e){ console.warn('bedtime question skipped', e); }
     try { maybeOfferStarter(); } catch(e){ console.warn('starter set skipped', e); }
     try { if(typeof maybeOfferTutorial === 'function') setTimeout(maybeOfferTutorial, 4000); } catch(e){ console.warn('examples offer skipped', e); }
     try { migratePlanning(); planSeedIfEmpty(); } catch(e){ console.warn('planning seed skipped', e); }

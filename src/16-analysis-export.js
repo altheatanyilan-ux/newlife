@@ -71,7 +71,7 @@ function axBuild(from, to, opt = {}){
   const a = rkState(), T = today(), days = [];
   for(let d = from, i = 0; d <= to && i < 800; d = addDays(d, 1), i++) days.push(d);
   const inR = d => d && d >= from && d <= to;
-  const scan = axScan(), cutoff = rkCutoffHM(), tracked = a.presenceSince || '';
+  const scan = axScan(), tracked = a.presenceSince || '';
   const safe = (fn, dflt) => { try { return fn(); } catch(e){ return dflt; } };
 
   const allRefs = safe(() => allTaskRefs().filter(x => !taskIsAside(x.task)), []);
@@ -106,7 +106,6 @@ function axBuild(from, to, opt = {}){
   const have = k => rows.map(r => r[k]).filter(v => v != null && v !== '');
   const wakeLine = have('woke').map(axClockLine), bedLine = have('bedtime_that_night').map(axClockLine);
   const lateDays = rows.filter(r => (r.minutes_past_cutoff_or_before_6am || 0) >= 30);
-  const nightsRec = Object.keys(a.nights).filter(inR).sort().map(d => Object.assign({date: d}, a.nights[d]));
   const hrs = have('hours_slept_that_night');
   const summary = {
     from, to, days: days.length, generated_at: new Date().toISOString(), presence_tracked_since: tracked || null,
@@ -166,8 +165,7 @@ function axBuild(from, to, opt = {}){
   const rooms = (typeof NAV_PAGES === 'object' ? Object.keys(NAV_PAGES) : []).length;
 
   /* ----- the record keeper ----- */
-  const keeper = {mode: a.mode, since: a.since || null, day_ends_at: cutoff, wake_due_by: a.wakeBy, plan_due_by: a.planBy, statement_due_by: a.traceBy,
-    nights: nightsRec.map(n => ({date: n.date, first_seen_after_cutoff: n.first, last_seen: n.last, times_asked: n.asked, said_it_had_to_be_done: n.need || [], answers_to_hard_questions: n.answers || [], came_back_after_goodnight: n.relapses || [], went_to_bed_via_prompt: !!n.sleeping, next_morning_account: n.debrief || null})),
+  const keeper = {mode: a.mode, since: a.since || null, wake_due_by: a.wakeBy, plan_due_by: a.planBy, statement_due_by: a.traceBy,
     borrows: a.borrowLog.filter(b => inR(axLocalDay(b.at))).map(b => ({at: b.at, minutes: b.mins, reason: b.reason, owed_at_the_time: b.owed || []})),
     owed_right_now: rkOn() ? rkOwed().map(r => r.label) : []};
   const settings = {sleep_goal: (S.settings || {}).sleepTime || null, wake_goal: (S.settings || {}).wakeTime || null, day_rolls_over_at_hour: dayBoundaryHour()};
@@ -183,11 +181,11 @@ This is a self-tracking export from a personal life-management app I use (a sing
 
 Please cover, citing dates:
 1. **Sleep and wake** — regularity, social jetlag between days, how late I go to bed against the goal, whether the pattern is healthy.
-2. **When I'm in the app** — first-open and last-seen times, late-night use (past my cutoff or before 6am), whether the hours I'm active line up with what I say I want.
+2. **When I'm in the app** — first-open and last-seen times, late-night use (past my sleep-time goal or before 6am), whether the hours I'm active line up with what I say I want.
 3. **Diligence** — what I planned vs what I did (plans, tasks, habits), my own 1–5 rating vs what the data shows.
 4. **Emotion and avoidance** — recurring moods, what I wrote about, what I say I avoided.
 5. **What I did not touch** — the parts of the app and my life with no activity (this matters as much as what I did) and what that suggests.
-6. **My relationship with accountability** — records I skipped, how I used borrows, what I said when asked at night.
+6. **My relationship with accountability** — records I skipped, how I used borrows and what reasons I gave.
 7. Three small, concrete experiments for the next two weeks, each with a way to tell whether it worked.
 
 Distinguish clearly between what I **typed** (self-reported), what the app **measured** (presence), and what is **missing**. Don't diagnose; flag anything that looks worth taking to a professional. Ask me questions if the data is ambiguous.
@@ -195,7 +193,7 @@ Distinguish clearly between what I **typed** (self-reported), what the app **mea
 ## Data notes
 - Times are local, 24-hour. A "bedtime" listed on a date is the night that begins that evening; "hours slept" is from that bedtime to the next recorded wake time.
 - **Presence** (first open, last seen, sittings, minutes open/active, late minutes) is measured automatically by the app once a minute while the page is visible. "Active" means a key, click or scroll in the previous 3 minutes. Presence tracking began on **{SINCE}**; earlier days show "—" (not tracked), which is *not* the same as zero.
-- "Late" means after **{CUTOFF}** (the hour I said my day ends) or before 06:00.
+- "Late" means after **{CUTOFF}** (my sleep-time goal) or before 06:00.
 - The day rolls over at {BOUNDARY}:00, so 01:30 still belongs to the previous "living day" in the app, but the dates here are calendar dates unless stated.
 - A blank means nothing was recorded, which is itself information.
 `;
@@ -203,7 +201,7 @@ function axMarkdown(D, opt = {}){
   const s = D.summary, L = [];
   const range = s.from === s.to ? s.from : `${s.from} to ${s.to}`;
   L.push(`# Life-tracking export — ${range}\n`);
-  if(opt.brief !== false) L.push(AX_BRIEF.replace('{RANGE}', range).replace('{N}', s.days).replace('{SINCE}', s.presence_tracked_since || 'never (no presence data)').replace('{CUTOFF}', D.record_keeper.day_ends_at).replace('{BOUNDARY}', D.settings.day_rolls_over_at_hour));
+  if(opt.brief !== false) L.push(AX_BRIEF.replace('{RANGE}', range).replace('{N}', s.days).replace('{SINCE}', s.presence_tracked_since || 'never (no presence data)').replace('{CUTOFF}', D.settings.sleep_goal || '23:00').replace('{BOUNDARY}', D.settings.day_rolls_over_at_hour));
   L.push('\n---\n\n## 1. Summary (facts only)\n');
   const kv = [['Days covered', s.days], ['Days the house was opened (tracked days only)', `${s.days_house_opened} of ${s.days_presence_tracked} tracked`], ['Median first open of the day', s.median_first_open], ['Median minutes active per tracked day', s.median_minutes_active],
     ['Days with ≥30 min active past cutoff / before 6am', `${s.days_active_30m_past_cutoff_or_before_6am}`], ['Total minutes active-or-open past cutoff / before 6am', s.total_late_minutes],
@@ -229,14 +227,8 @@ function axMarkdown(D, opt = {}){
     if(r.presence_tracked && !r.sittings) bits.push('**House not opened at all.**');
     L.push(`### ${r.date} ${r.weekday}${r.living_day ? ' (today — partial)' : ''}\n${bits.length ? bits.map(b => '- ' + b).join('\n') : '- nothing written for this day'}\n`);
   });
-  L.push('\n## 4. Late nights and the night watch\n');
-  const nk = D.record_keeper; L.push(`Record keeper mode: **${nk.mode}**${nk.since ? ` (on since ${nk.since})` : ''}. Day ends at ${nk.day_ends_at}. Wake owed by ${nk.wake_due_by}, plan by ${nk.plan_due_by}, a daily statement by ${nk.statement_due_by}. Owed right now: ${nk.owed_right_now.length ? nk.owed_right_now.join('; ') : 'nothing'}.\n`);
-  if(nk.nights.length) nk.nights.forEach(n => { L.push(`### Night of ${n.date}\n- First seen after cutoff: ${n.first_seen_after_cutoff || '—'} · last seen: ${n.last_seen || '—'} · asked ${n.times_asked} time(s)${n.went_to_bed_via_prompt ? ' · chose to go to bed when asked' : ''}`);
-    (n.said_it_had_to_be_done || []).forEach(x => L.push(`- Said it had to be done tonight: "${x.what}" — if it waited: "${x.cost}" (${x.mins} min)`));
-    (n.answers_to_hard_questions || []).forEach(x => L.push(`- Asked "${x.q}" at ${x.at} — I answered: "${x.a}"`));
-    (n.came_back_after_goodnight || []).forEach(x => L.push(`- Came back after saying goodnight (${axHM(x.at)}): "${x.why}"`));
-    if(n.next_morning_account) L.push(`- Next morning: ${n.next_morning_account.what} · did it need doing that night? **${n.next_morning_account.need}** · what changes: ${n.next_morning_account.fix}`); L.push(''); });
-  else L.push('No night-watch records in this range.\n');
+  L.push('\n## 4. The record keeper\n');
+  const nk = D.record_keeper; L.push(`Record keeper mode: **${nk.mode}**${nk.since ? ` (on since ${nk.since})` : ''}. Wake owed by ${nk.wake_due_by}, plan by ${nk.plan_due_by}, a daily statement by ${nk.statement_due_by}. Owed right now: ${nk.owed_right_now.length ? nk.owed_right_now.join('; ') : 'nothing'}.\n`);
   L.push('\n### Borrowed time (opening a closed room by giving a reason)\n');
   L.push(nk.borrows.length ? nk.borrows.map(b => `- ${b.at.slice(0, 16).replace('T', ' ')} · ${b.minutes ? b.minutes + ' min' : 'eased the mode'} · "${b.reason}"${b.owed_at_the_time.length ? ` (owed: ${b.owed_at_the_time.join(', ')})` : ''}`).join('\n') + '\n' : 'None.\n');
   L.push('\n## 5. What I wrote\n');
