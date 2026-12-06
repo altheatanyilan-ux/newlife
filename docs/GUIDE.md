@@ -1218,6 +1218,20 @@ The house is designed so that you record something **once**, in the place it nat
 - **Time things with the one clock** rather than keeping separate notes of how long you spent.
 - **Use Additional** for anything a record has no box for, rather than bending another field.
 
+## Seasons — the small seasons of a life
+
+The Timeline holds the long chapters. **Seasons** (Identity → *Seasons*, `#/seasons`) is for the short, vivid stretches that are not chapters and are not nothing: a fortnight in a host family's house, nine days somewhere with someone you love, the last weeks of a job. Write them while they happen.
+
+**Starting one.** *Start a season*: a name, a kind (trip, programme, stay, work, together, move), the dates (the end can be a guess), where, with whom, and a line on what it is to you. Each season is a card on the list with a cover taken from your photos, *now* on the one you are in, and the numbers — moments, photos, days written.
+
+**Living it.** The season page opens on **The days**: a composer that is always open — what happened, photos, how it felt (joyful, awed, homesick, awkward…), who was there, where, and **★ one to keep** — and below it every day of the season as its own card, with a line for the day and whatever was written. While a season is on, today is at the top and a slim card on Today says *day 6 of 14 · nothing written today* with **Add a moment**. Empty days say so plainly. A moment is a real Lived Record memory (so it also appears in the Lived Record, the Timeline and search, and can be edited in the full entry editor); the season is the shape around them.
+
+**Collecting.** Tabs for **People** (who they were to this season — names you write in a moment are offered), **Places**, **Words** (words and phrases picked up, in any language), **Food** and **Lessons**. **Keepers** gathers the ★ moments.
+
+**Closing it.** *Close the season* asks seven questions — what it was in a sentence, what surprised you, what was harder than you said, how you are different, what you are taking home, who to thank, what you would change — answered in any order, changeable later. A season that ended in the last three days and is not closed is still offered on Today.
+
+**Keeping it.** *Memory book…* downloads the season as one file: an `.html` book with the days in order, your photos, the people, places, words and what you said at the end — or just the words as `.md`. Deleting a season keeps its moments in the Lived Record.
+
 ## The record keeper — holding yourself to using the house
 
 A house you do not write in is a house you are not using. The record keeper (Settings → *The record keeper*; off until you choose, and it offers itself once) asks for the few things that make the rest true, and holds you to them.
